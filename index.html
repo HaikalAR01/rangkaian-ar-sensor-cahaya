@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulasi 3D Sensor Cahaya LDR + BC547</title>
+<style>
+:root{--pn:rgba(255,255,255,.93);--tx:#1b1f27;--mu:#5b6472;--bd:#d3d8e0;--ac:#d9480f;--on:#2f9e44;--off:#868e96;--lb:#e8ebf0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pn:rgba(22,26,33,.92);--tx:#e8ebf0;--mu:#9aa4b2;--bd:#323946;--ac:#ff8a4c;--on:#51cf66;--lb:#2a303b}}
+:root[data-theme="dark"]{--pn:rgba(22,26,33,.92);--tx:#e8ebf0;--mu:#9aa4b2;--bd:#323946;--ac:#ff8a4c;--on:#51cf66;--lb:#2a303b}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;overflow:hidden;background:#0b0e13;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#c{display:block;width:100%;height:100%;touch-action:none}
+#panel{z-index:5;position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:292px;max-height:calc(100% - 24px);overflow:auto;background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;backdrop-filter:blur(8px)}
+h1{font-size:16px;margin:0 0 2px;font-weight:700}
+.sub{color:var(--mu);font-size:12px;margin:0 0 10px}
+label.s{display:block;margin:8px 0 0;font-weight:600;font-size:13px}
+label.s b{float:right;font-weight:600;color:var(--ac)}
+input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--ac)}
+.btns{display:flex;gap:6px;margin:10px 0 6px}
+button{flex:1;font:inherit;font-size:12px;padding:6px 4px;border:1px solid var(--bd);background:var(--lb);color:var(--tx);border-radius:8px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#bS.on{background:var(--on);color:#fff;border-color:var(--on)}
+#mm button.a{background:var(--ac);color:#fff;border-color:var(--ac)}
+.ck{display:flex;align-items:center;gap:6px;font-size:12.5px;margin:3px 0}
+#st{margin:10px 0 6px;padding:7px 10px;border-radius:8px;background:var(--lb);font-weight:700;display:flex;align-items:center;gap:8px}
+#st i{width:11px;height:11px;border-radius:50%;background:var(--off);display:inline-block}
+#st.on i{background:var(--on);box-shadow:0 0 8px var(--on)}
+dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:0;font-size:12.5px}
+dt{color:var(--mu)}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.hint{color:var(--mu);font-size:11.5px;margin:10px 0 0}
+#lbs,#ls{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font:600 12px system-ui,sans-serif;padding:3px 9px;border-radius:10px;background:rgba(14,17,22,.88);border:1px solid rgba(255,255,255,.35);color:#fff;white-space:nowrap}
+@media (max-width:700px){#panel{left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:auto;max-height:46%}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg id="ls"></svg><div id="lbs"></div>
+<div id="panel">
+<h1>Sensor cahaya LDR + BC547</h1>
+<p class="sub">Atur senter dan trimpot, lihat LED bereaksi.</p>
+<div class="btns" id="mm" style="margin:0 0 4px"><button id="bM1" class="a">LED menyala saat terang</button><button id="bM2">LED menyala saat gelap</button></div><p class="sub" id="mn"></p>
+<label class="s">Cahaya senter <b id="vL"></b><input type="range" id="L" min="0" max="100" value="70"></label>
+<label class="s">Trimpot R2 <b id="vT"></b><input type="range" id="T" min="1" max="100" value="50"></label>
+<div class="btns"><button id="bS" class="on">Saklar: ON</button><button id="bD">Gelap</button><button id="bB">Terang</button></div>
+<div class="btns" style="margin-top:0"><button id="bR">Reset kamera</button></div>
+<label class="ck"><input type="checkbox" id="kA" checked>Aliran arus (biru: sensor, kuning: LED)</label>
+<label class="ck"><input type="checkbox" id="kN" checked>Label komponen</label>
+<label class="ck"><input type="checkbox" id="kO">Siang–malam otomatis</label>
+<div id="st"><i></i><span id="stt"></span></div>
+<dl>
+<dt>Hambatan LDR</dt><dd id="rL"></dd>
+<dt>Hambatan R2</dt><dd id="rR"></dd>
+<dt>Tegangan basis V<sub>B</sub></dt><dd id="rV"></dd>
+<dt>Arus basis I<sub>B</sub></dt><dd id="rB"></dd>
+<dt>Arus kolektor I<sub>C</sub></dt><dd id="rC"></dd>
+<dt>Tegangan V<sub>CE</sub></dt><dd id="rE"></dd>
+<dt>Mode transistor</dt><dd id="rM"></dd>
+</dl>
+<p class="hint">Seret untuk memutar, scroll atau cubit untuk zoom. Klik saklar untuk membuka atau menutup rangkaian, klik senter untuk menyalakan atau mematikannya.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),V=a=>new T.Vector3(a[0],a[1],a[2]),Yv=new T.Vector3(0,1,0);
+const renderer=new T.WebGLRenderer({canvas:$('c'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.toneMapping=T.ACESFilmicToneMapping;renderer.outputEncoding=T.sRGBEncoding;
+const scene=new T.Scene();scene.background=new T.Color(0x2a3340);
+const camera=new T.PerspectiveCamera(42,1,.1,300);
+const controls=new T.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.49;controls.minDistance=6;controls.maxDistance=80;
+function fit(){const a=innerWidth/innerHeight,d=Math.max(19,22/(2*.384*a));
+ const tg=innerWidth>700?V([-2.2,.8,1.2]):V([.5,.8,a<1?5:3]);
+ controls.target.copy(tg);camera.position.copy(tg).add(V([-.18,.62,.76]).normalize().multiplyScalar(d));controls.update()}
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();fit();
+
+/* helpers */
+const M=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:0},o));
+const metal=M(0xcfd3da,{metalness:1,roughness:.28}),redW=M(0xd62828,{roughness:.6}),blkW=M(0x15161a,{roughness:.6}),grnW=M(0x2aa84a,{roughness:.6}),orgW=M(0xe08a00,{roughness:.6});
+function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
+function add(o){o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});scene.add(o);return o}
+const sph=new T.SphereGeometry(1,10,8);
+function wire(p,mat,r=.07){const g=new T.Group();
+ p.forEach((q,i)=>{const a=V(q),s=new T.Mesh(sph,mat);s.scale.setScalar(r);s.position.copy(a);g.add(s);
+  if(i){const b=V(p[i-1]),d=a.clone().sub(b),m=new T.Mesh(new T.CylinderGeometry(r,r,d.length(),10),mat);
+   m.position.copy(a.clone().add(b).multiplyScalar(.5));m.quaternion.setFromUnitVectors(Yv,d.normalize());g.add(m)}});
+ return add(g)}
+const leg=(x,z,h)=>wire([[x,0,z],[x,h,z]],metal,.045);
+
+/* pencahayaan: ambient redup + senter (spot) */
+const hemi=new T.HemisphereLight(0xcfe0ff,0x20252d,.4);scene.add(hemi);
+const dir=new T.DirectionalLight(0xfff0dd,.6);dir.position.set(5,12,8);dir.castShadow=true;
+dir.shadow.mapSize.set(1024,1024);Object.assign(dir.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});scene.add(dir);
+const glowTex=tex(128,128,(c,w,h)=>{const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
+const glow=(col,p)=>{const s=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:col,blending:T.AdditiveBlending,depthWrite:false,transparent:true}));s.position.set(...p);scene.add(s);return s};
+
+/* meja & papan */
+const table=new T.Mesh(new T.PlaneGeometry(200,200),M(0x1a1e26,{roughness:.9}));table.rotation.x=-Math.PI/2;table.position.y=-.31;table.receiveShadow=true;scene.add(table);
+const board=new T.Mesh(new T.BoxGeometry(17,.3,12),M(0x0c5a30,{roughness:.6}));board.position.set(-.5,-.15,.35);board.receiveShadow=true;scene.add(board);
+const silk=new T.Mesh(new T.PlaneGeometry(17,12),new T.MeshStandardMaterial({transparent:true,roughness:.7,map:tex(1020,720,(c,w,h)=>{
+ c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=4;c.strokeRect(14,14,w-28,h-28);
+ c.fillStyle='#08331c';[[40,40],[w-40,40],[40,h-40],[w-40,h-40]].forEach(p=>{c.beginPath();c.arc(p[0],p[1],14,0,7);c.fill()});
+ c.fillStyle='rgba(255,255,255,.85)';c.font='bold 26px system-ui';c.fillText('SENSOR CAHAYA LDR · BC547',w-420,h-34)})}));
+silk.rotation.x=-Math.PI/2;silk.position.set(-.5,.003,.35);scene.add(silk);
+
+/* baterai 9V (rebah, kutub di ujung +x) */
+(()=>{const g=new T.Group(),bm=M(0x17181c,{roughness:.45});
+ const lab=tex(600,400,(c,w,h)=>{c.fillStyle='#17181c';c.fillRect(0,0,w,h);c.fillStyle='#fff';c.font='bold 190px system-ui';c.textAlign='center';c.fillText('9V',w/2,h/2+60);c.fillStyle='#e8a33d';c.font='bold 36px system-ui';c.fillText('ALKALINE · BATERAI',w/2,h-40)});
+ const lm=M(0xffffff,{map:lab,roughness:.45});
+ const b=new T.Mesh(new T.BoxGeometry(4,1.75,2.65),[bm,bm,lm,bm,lm,bm]);b.position.set(-5.9,.875,0);g.add(b);
+ const cap=new T.Mesh(new T.BoxGeometry(.85,1.75,2.65),M(0xd9902b,{metalness:.8,roughness:.35}));cap.position.set(-3.5,.875,0);g.add(cap);
+ const pl=new T.Mesh(new T.CylinderGeometry(.28,.28,.3,20),metal);pl.rotation.z=Math.PI/2;pl.position.set(-2.93,.9,-.45);g.add(pl);
+ const mi=new T.Mesh(new T.CylinderGeometry(.36,.36,.3,6),metal);mi.rotation.z=Math.PI/2;mi.position.set(-2.93,.9,.45);g.add(mi);
+ const hole=new T.Mesh(new T.CylinderGeometry(.2,.2,.32,12),blkW);hole.rotation.z=Math.PI/2;hole.position.set(-2.92,.9,.45);g.add(hole);
+ add(g)})();
+
+/* resistor R1 390Ω: jingga-putih-cokelat-emas */
+function resistor(x,z0,z1,cols){const y=.5;wire([[x,0,z0],[x,y,z0],[x,y,z1],[x,0,z1]],metal,.045);
+ const g=new T.Group(),bm=M(0xd9b98a,{roughness:.6}),zc=(z0+z1)/2;
+ g.add(new T.Mesh(new T.CylinderGeometry(.2,.2,1.2,16),bm));
+ [-.6,.6].forEach(o=>{const s=new T.Mesh(sph,bm);s.scale.set(.27,.17,.27);s.position.y=o;g.add(s)});
+ [-.4,-.25,-.1,.35].forEach((o,i)=>{const b=new T.Mesh(new T.CylinderGeometry(.208,.208,.075,16),M(cols[i],{roughness:.4,metalness:i==3?.8:0}));b.position.y=o;g.add(b)});
+ g.rotation.x=Math.PI/2;g.position.set(x,y,zc);add(g)}
+resistor(5.2,-3.5,-1.8,[0xf08c00,0xf8f9fa,0x7a3e12,0xd4af37]);
+
+/* LDR realistis: keping keramik abu-abu, rim oranye, jalur zig-zag oranye, dua pad perak, kaki tipis */
+(()=>{const g=new T.Group(),R=.75,th=.3;
+ const face=tex(512,512,(c,w,h)=>{const gr=c.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#cfd1d5');gr.addColorStop(1,'#a9acb2');c.fillStyle=gr;c.fillRect(0,0,w,h);
+  c.strokeStyle='#e07a2f';c.lineWidth=15;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<8;i++){const x=116+i*40,up=i%2==0;if(i==0)c.moveTo(x,150);c.lineTo(x,up?362:150);if(i<7){c.lineTo(x+40,up?362:150)}}
+  c.stroke();c.strokeStyle='#e8935a';c.lineWidth=4;c.beginPath();c.moveTo(70,150);c.lineTo(70,362);c.moveTo(442,150);c.lineTo(442,362);c.stroke();
+  [[256,62],[256,450]].forEach(p=>{const r=c.createRadialGradient(p[0]-4,p[1]-4,2,p[0],p[1],18);r.addColorStop(0,'#fff');r.addColorStop(1,'#6b6f78');c.fillStyle=r;c.beginPath();c.arc(p[0],p[1],18,0,7);c.fill()})});
+ const rim=M(0xd9762b,{roughness:.55}),d=new T.Mesh(new T.CylinderGeometry(R,R,th,48),rim);d.rotation.x=Math.PI/2;g.add(d);
+ const f=new T.Mesh(new T.CircleGeometry(R*.96,48),M(0xffffff,{map:face,roughness:.35,metalness:.25}));f.position.z=th/2+.003;g.add(f);
+ g.position.set(-.7,1.72,-1.5);g.rotation.y=.28;add(g);leg(-1,-1.5,.98);leg(-.4,-1.5,.98)})();
+
+/* trimpot 100k */
+let knob;(()=>{const g=new T.Group();
+ const b=new T.Mesh(new T.BoxGeometry(1.6,.8,1.6),M(0x1f6fd0,{roughness:.35}));b.position.set(.2,.7,3.7);g.add(b);
+ knob=new T.Group();knob.position.set(.2,1.22,3.7);
+ knob.add(new T.Mesh(new T.CylinderGeometry(.55,.55,.28,32),M(0xf1f3f5,{roughness:.35})));
+ const sl=new T.Mesh(new T.BoxGeometry(.95,.06,.13),M(0x2b2f36));sl.position.y=.15;knob.add(sl);g.add(knob);add(g);
+ wire([[-.4,.2,2.7],[-.4,.55,2.7],[-.4,.55,2.95]],metal,.05);wire([[.8,.2,2.7],[.8,.55,2.7],[.8,.55,2.95]],metal,.05);wire([[.2,.2,4.7],[.2,.55,4.7],[.2,.55,4.45]],metal,.05)})();
+
+/* LED merah 5 mm */
+const ledMat=new T.MeshPhysicalMaterial({color:0xff3b30,roughness:.12,transparent:true,opacity:.85,emissive:0xff1a10,emissiveIntensity:0,clearcoat:1});
+const inner=new T.MeshBasicMaterial({color:0xff5040,transparent:true,opacity:0,depthWrite:false});
+const ledLight=new T.PointLight(0xff3020,0,10,2);ledLight.position.set(5.2,1.9,-.8);scene.add(ledLight);
+const ledGlow=glow(0xff2a1a,[5.2,1.5,-.8]);
+(()=>{const g=new T.Group();g.position.set(5.2,.9,-.8);
+ const fl=new T.Mesh(new T.CylinderGeometry(.5,.5,.08,24),ledMat);fl.position.y=.04;g.add(fl);
+ const bd=new T.Mesh(new T.CylinderGeometry(.42,.42,.7,24),ledMat);bd.position.y=.4;g.add(bd);
+ const dm=new T.Mesh(new T.SphereGeometry(.42,24,12,0,Math.PI*2,0,Math.PI/2),ledMat);dm.position.y=.75;g.add(dm);
+ const po=new T.Mesh(new T.CylinderGeometry(.04,.04,.7,8),metal);po.position.set(.2,.3,0);g.add(po);
+ const po2=po.clone();po2.position.x=-.2;g.add(po2);
+ const cup=new T.Mesh(new T.CylinderGeometry(.2,.1,.2,12),metal);cup.position.set(-.2,.7,0);g.add(cup);
+ const ib=new T.Mesh(new T.SphereGeometry(.34,16,12),inner);ib.position.y=.7;g.add(ib);
+ add(g);leg(5.2,-1.2,.9);leg(5.2,-.4,.9)})();
+
+/* transistor BC547 (TO-92, sisi datar menghadap -x; kaki C,B,E dari belakang ke depan) */
+(()=>{const g=new T.Group(),bm=M(0x17181c,{roughness:.55});g.position.set(5.2,.9,1.2);
+ const body=new T.Mesh(new T.CylinderGeometry(.65,.65,1.5,28,1,false,0,Math.PI),bm);body.material.side=T.DoubleSide;body.position.y=.75;g.add(body);
+ const lab=tex(256,256,(c,w,h)=>{c.fillStyle='#1c1d21';c.fillRect(0,0,w,h);c.fillStyle='#f1f3f5';c.font='bold 54px system-ui';c.textAlign='center';c.fillText('BC547',w/2,h/2);c.font='28px system-ui';c.fillStyle='#aaa';c.fillText('NPN',w/2,h/2+50)});
+ const fc=new T.Mesh(new T.PlaneGeometry(1.3,1.5),M(0xffffff,{map:lab,roughness:.5}));fc.rotation.y=-Math.PI/2;fc.position.set(-.002,.75,0);g.add(fc);
+ add(g);[.6,1.2,1.8].forEach(z=>leg(5.2,z,.9))})();
+
+/* saklar rocker (seri di jalur negatif, dekat baterai) */
+let sw=true,swA=.22;const swG=new T.Group(),rkG=new T.Group();
+(()=>{const X=-2.2,Zc=2.9,bm=M(0x141518,{roughness:.5});
+ const b=new T.Mesh(new T.BoxGeometry(1.3,1.2,2),bm);b.position.set(X,.7,Zc);swG.add(b);
+ const bz=new T.Mesh(new T.BoxGeometry(1.5,.12,2.2),bm);bz.position.set(X,1.28,Zc);swG.add(bz);
+ const tp=tex(256,384,(c,w,h)=>{c.fillStyle='#1c1d21';c.fillRect(0,0,w,h);c.fillStyle=c.strokeStyle='#f1f3f5';c.lineWidth=16;c.beginPath();c.arc(w/2,92,40,0,7);c.stroke();c.fillRect(w/2-9,h-170,18,100)});
+ const sm=M(0x1c1d21,{roughness:.35}),r=new T.Mesh(new T.BoxGeometry(1.2,.4,1.8),[sm,sm,M(0xffffff,{map:tp,roughness:.35}),sm,sm,sm]);r.position.y=.14;rkG.add(r);
+ rkG.position.set(X,1.34,Zc);swG.add(rkG);
+ [1.7,4.1].forEach(z=>{const t=new T.Mesh(new T.BoxGeometry(.4,.05,.5),metal);t.position.set(X,.12,z);swG.add(t)});add(swG)})();
+
+/* kabel */
+wire([[-2.78,.9,-.45],[-2.4,.9,-.45],[-2.4,.2,-.45],[-2.4,.2,-4],[5.2,.2,-4],[5.2,.2,-3.5]],redW);
+
+wire([[-2.78,.9,.45],[-2.2,.9,.45],[-2.2,.2,.45],[-2.2,.2,1.7]],blkW);
+wire([[-2.2,.2,4.1],[-2.2,.2,5],[5.2,.2,5],[5.2,.2,1.8]],blkW);
+
+wire([[-.4,.2,-1.5],[-.4,.2,2.7]],grnW);wire([[-.4,.2,1.2],[5.2,.2,1.2]],grnW);
+wire([[5.2,.2,-1.8],[5.2,.2,-1.2]],orgW);wire([[5.2,.2,-.4],[5.2,.2,.6]],orgW);
+[[-1,-1.5],[-.4,-1.5],[5.2,-4],[5.2,-3.5],[5.2,-1.8],[5.2,-1.2],[5.2,-.4],[5.2,.6],[5.2,1.2],[5.2,1.8],[5.2,5],[-.4,1.2],[-.4,2.7],[.8,2.7],[.2,4.7],[-2.2,1.7],[-2.2,4.1]].forEach(p=>{
+ const s=new T.Mesh(sph,metal);s.scale.set(.15,.09,.15);s.position.set(p[0],.1,p[1]);scene.add(s)});
+
+/* senter kecil di atas statif, mengarah ke LDR */
+const fl=new T.Group(),lensMat=M(0xfff3d0,{emissive:0xfff0c0,emissiveIntensity:.1,roughness:.1});
+(()=>{const blk=M(0x14151a,{roughness:.4,metalness:.6}),
+ kn=tex(128,128,(c,w,h)=>{c.fillStyle='#17181c';c.fillRect(0,0,w,h);c.strokeStyle='#3a3d46';c.lineWidth=3;for(let i=-h;i<w+h;i+=16){c.beginPath();c.moveTo(i,0);c.lineTo(i+h,h);c.stroke();c.beginPath();c.moveTo(i+h,0);c.lineTo(i,h);c.stroke()}});
+ kn.wrapS=kn.wrapT=T.RepeatWrapping;kn.repeat.set(10,3);
+ const cyl=(r1,r2,len,mat,z)=>{const m=new T.Mesh(new T.CylinderGeometry(r1,r2,len,32),mat);m.rotation.x=Math.PI/2;m.position.z=z;fl.add(m)};
+ cyl(.8,.8,.35,blk,-.175);cyl(.78,.5,1.3,blk,-1.0);cyl(.5,.5,.12,M(0x3a3d45,{metalness:.8,roughness:.4}),-1.7);
+ cyl(.46,.46,3.9,M(0xffffff,{map:kn,roughness:.5,metalness:.4}),-3.7);cyl(.42,.42,.5,blk,-5.9);
+ const rf=new T.Mesh(new T.CylinderGeometry(.66,.3,.4,24,1,true),M(0xd5d8de,{metalness:1,roughness:.2,side:T.DoubleSide}));rf.rotation.x=Math.PI/2;rf.position.z=-.2;fl.add(rf);
+ const ln=new T.Mesh(new T.CircleGeometry(.62,32),lensMat);ln.position.z=-.04;fl.add(ln);
+ const st=new T.Mesh(new T.TorusGeometry(.5,.06,8,20),M(0x111214,{roughness:.9}));st.scale.set(1,1.7,1);st.rotation.y=Math.PI/2;st.position.set(0,-.7,-5.9);fl.add(st);
+ fl.position.set(2.6,3.6,3.2);fl.lookAt(V([-.7,1.72,-1.5]));add(fl);fl.updateMatrixWorld(true);
+ const rod=new T.Mesh(new T.CylinderGeometry(.08,.08,4.2,10),metal);rod.position.set(4.45,2.1,5.8);add(rod);
+ const base=new T.Mesh(new T.CylinderGeometry(.6,.6,.12,24),blk);base.position.set(4.45,.06,5.75);add(base);
+ const cl=new T.Mesh(sph,metal);cl.scale.setScalar(.3);cl.position.set(4.45,4.25,5.82);add(cl)})();
+const lensPos=fl.localToWorld(new T.Vector3(0,0,.1)),flMid=fl.localToWorld(new T.Vector3(0,0,-3.4)),ldrPos=V([-.7,1.72,-1.5]);
+const spot=new T.SpotLight(0xfff0d0,0,22,.4,.6,1);spot.position.copy(lensPos);spot.target.position.copy(ldrPos);spot.castShadow=true;spot.shadow.mapSize.set(1024,1024);scene.add(spot,spot.target);
+const beamMat=new T.MeshBasicMaterial({color:0xfff1c9,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+const bl=lensPos.distanceTo(ldrPos)-.4,beam=new T.Mesh(new T.CylinderGeometry(1.1,.55,bl,28,1,true),beamMat);beam.rotation.x=Math.PI/2;beam.position.z=.1+bl/2;fl.add(beam);
+const flGlow=glow(0xfff0c8,lensPos.toArray());
+
+/* partikel arus (arah konvensional: + ke −) */
+const BP=[[-2.78,.9,-.45],[-2.4,.9,-.45],[-2.4,.2,-.45],[-2.4,.2,-4]],
+BN=[[-2.2,.2,5],[-2.2,.2,4.1],[-2.2,.55,4.1],[-2.2,.55,1.7],[-2.2,.2,1.7],[-2.2,.2,.45],[-2.2,.9,.45],[-2.78,.9,.45],[-3.5,.9,0],[-2.78,.9,-.45]];
+function path(pts,n,col){const P=pts.map(V),len=[0];for(let i=1;i<P.length;i++)len.push(len[i-1]+P[i].distanceTo(P[i-1]));
+ const tot=len[len.length-1],dots=[];
+ for(let i=0;i<n;i++){const m=new T.Mesh(new T.SphereGeometry(.1,8,6),new T.MeshBasicMaterial({color:col}));scene.add(m);dots.push({m,s:i/n*tot})}
+ return{P,len,tot,dots,v:0}}
+const p1=path([...BP,[-1,.2,-4],[-1,.2,-1.5],[-1,.9,-1.5],[-.4,.9,-1.5],[-.4,.2,-1.5],[-.4,.2,2.7],[-.4,.55,2.8],[.8,.55,2.8],[.8,.2,2.7],[1.5,.2,2.7],[1.5,.2,5],...BN],16,0x59b7ff),
+p2=path([...BP,[5.2,.2,-4],[5.2,.2,-3.5],[5.2,.5,-3.5],[5.2,.5,-1.8],[5.2,.2,-1.8],[5.2,.2,-1.2],[5.2,.9,-1.2],[5.2,.9,-.4],[5.2,.2,-.4],[5.2,.2,.6],[5.2,.9,.6],[5.2,.9,1.8],[5.2,.2,1.8],[5.2,.2,5],...BN],24,0xffd34d);
+function place(p,s){s=(s%p.tot+p.tot)%p.tot;let i=1;while(p.len[i]<s)i++;const t=(s-p.len[i-1])/(p.len[i]-p.len[i-1]||1);return p.P[i-1].clone().lerp(p.P[i],t)}
+
+/* mode rangkaian: 1 = LDR di sisi +9V (menyala saat terang), 2 = R2 di sisi +9V dan LDR ke ground (menyala saat gelap) */
+let cm=1;const dyn=[],P1m1=p1.P.map(v=>v.toArray()),
+P1m2=[...BP,[1.5,.2,-4],[1.5,.2,.7],[1.5,.75,.85],[1.5,.75,1.55],[1.5,.2,1.7],[1.5,.2,2.7],[.8,.2,2.7],[.8,.55,2.8],[-.4,.55,2.8],[-.4,.2,2.7],[-.4,.2,-1.5],[-.4,.9,-1.5],[-1,.9,-1.5],[-1,.2,-1.5],[-1,.2,5],...BN];
+function dw(pts,m){dyn.push(wire(pts,m))}
+function blob(x,z){const s=new T.Mesh(sph,metal);s.scale.set(.15,.09,.15);s.position.set(x,.1,z);scene.add(s);dyn.push(s)}
+function repath(p,pts){p.P=pts.map(V);p.len=[0];for(let i=1;i<p.P.length;i++)p.len.push(p.len[i-1]+p.P[i].distanceTo(p.P[i-1]));p.tot=p.len[p.len.length-1];p.dots.forEach((d,i)=>d.s=i/p.dots.length*p.tot)}
+function build(m){cm=m;dyn.forEach(o=>scene.remove(o));dyn.length=0;
+ if(m==1){dw([[-1,.2,-4],[-1,.2,-1.5]],redW);dw([[.8,.2,2.7],[1.5,.2,2.7],[1.5,.2,5]],blkW);dw([[.2,.2,4.7],[.2,.2,5]],blkW);[[-1,-4],[1.5,5],[.2,5]].forEach(p=>blob(p[0],p[1]))}
+ else{dw([[-1,.2,-1.5],[-1,.2,5]],blkW);dw([[.8,.2,2.7],[1.5,.2,2.7],[1.5,.2,1.7],[1.5,.75,1.55],[1.5,.75,.85],[1.5,.2,.7],[1.5,.2,-4]],redW);dw([[.2,.2,4.7],[1.5,.2,4.7],[1.5,.2,2.7]],redW);[[-1,5],[1.5,-4],[1.5,2.7],[1.5,4.7]].forEach(p=>blob(p[0],p[1]))}
+ repath(p1,m==1?P1m1:P1m2);$('bM1').className=m==1?'a':'';$('bM2').className=m==2?'a':'';
+ $('mn').textContent=m==1?'LDR dipasang dari +9V ke basis, R2 dari basis ke ground. LED menyala saat terang (sesuai gambar skema).':'R2 dipasang dari +9V ke basis, LDR dari basis ke ground. LED menyala saat gelap (lampu otomatis).'}
+function setMode(m){build(m);$('L').value=m==1?70:100;$('T').value=m==1?50:100;$('kO').checked=false}
+$('bM1').onclick=()=>setMode(1);$('bM2').onclick=()=>setMode(2);build(1);
+
+/* label: titik penunjuk tepat di komponen + garis ke kotak label */
+const NS='http://www.w3.org/2000/svg',mkS=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);$('ls').appendChild(e);return e};
+const labels=[['Baterai 9V',[-5.9,1.75,0],[-40,-85]],['LDR (sensor cahaya)',[-.7,1.72,-1.5],[-70,-85]],['R1 · 390 Ω',[5.2,.5,-2.65],[100,-55]],
+ ['LED merah',[5.2,1.65,-.8],[110,-10]],['Q1 · BC547',[5.5,1.65,1.2],[105,40]],['R2 · trimpot 100 kΩ',[.2,1.4,3.7],[55,75]],
+ ['Saklar',[-2.2,1.5,2.9],[-85,50]],['Senter',flMid.toArray(),[-40,-70]]]
+ .map(l=>{const d=document.createElement('div');d.className='lb';d.textContent=l[0];$('lbs').appendChild(d);
+  return{d,p:V(l[1]),o:l[2],k:mkS('line',{stroke:'#fff','stroke-opacity':.85,'stroke-width':1.5}),c:mkS('circle',{r:4.5,fill:'#ff8a4c',stroke:'#fff','stroke-width':1.5})}});
+
+/* fisika rangkaian */
+function calc(){const l=+$('L').value/100,t=+$('T').value/100,Rl=2e6*Math.pow(1e3/2e6,l),R2=Math.max(1e3,1e5*t);
+ if(!sw)return{l,Rl,R2,Ib:0,Ic:0,Vb:0,Il:0,mode:'Rangkaian terbuka',b:0,Vce:null};
+ const A=cm==1;let Ib=A?8.3/Rl-.7/R2:8.3/R2-.7/Rl,Ic=0,Vb,mode='Cut-off';
+ if(Ib>0){const act=200*Ib,sat=17.4e-3;Ic=Math.min(act,sat);mode=act>=sat?'Saturasi':'Aktif';Vb=.7}else{Ib=0;Vb=A?9*R2/(R2+Rl):9*Rl/(R2+Rl)}
+ return{l,Rl,R2,Ib,Ic,Vb,mode,Il:A?(9-Vb)/Rl:(9-Vb)/R2,b:Math.pow(Ic/17.4e-3,.6),Vce:Ic>0?Math.max(.2,7-Ic*390):9}}
+const fR=r=>r>=1e6?(r/1e6).toFixed(2)+' MΩ':r>=1e3?(r/1e3).toFixed(1)+' kΩ':r.toFixed(0)+' Ω';
+const fI=i=>i<1e-3?(i*1e6).toFixed(1)+' µA':(i*1e3).toFixed(2)+' mA';
+
+/* kontrol */
+function setSw(v){sw=v;$('bS').textContent='Saklar: '+(v?'ON':'OFF');$('bS').className=v?'on':''}
+$('bS').onclick=()=>setSw(!sw);
+$('bD').onclick=()=>{$('L').value=0;$('kO').checked=false};$('bB').onclick=()=>{$('L').value=100;$('kO').checked=false};$('bR').onclick=fit;
+const ray=new T.Raycaster();let down=null;
+const isIn=(o,g)=>{while(o){if(o===g)return true;o=o.parent}return false};
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+ const r=renderer.domElement.getBoundingClientRect();
+ ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},camera);
+ const h=ray.intersectObjects([swG,fl],true)[0];if(!h)return;
+ if(isIn(h.object,swG))setSw(!sw);else{$('L').value=+$('L').value>50?0:100;$('kO').checked=false}});
+
+/* animasi */
+const clock=new T.Clock(),bgDark=new T.Color(0x07090d),bgLight=new T.Color(0x2a3340);let bs=0,ta=0;
+function vis(uA){return uA<.5?0:.6+.9*Math.log10(1+uA)}
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);
+ if($('kO').checked){ta+=dt;$('L').value=Math.round(50+50*Math.sin(ta*.5))}
+ const s=calc();bs+=(s.b-bs)*Math.min(1,dt*9);
+ hemi.intensity=.12+.3*s.l;dir.intensity=.08+.45*s.l;spot.intensity=4.5*s.l;beamMat.opacity=.16*s.l;
+ lensMat.emissiveIntensity=.1+2.2*s.l;flGlow.material.opacity=s.l;flGlow.scale.setScalar(.6+4*s.l);
+ scene.background.copy(bgDark).lerp(bgLight,s.l*.8+.2*(sw?1:0));
+ ledMat.emissiveIntensity=1.8*bs;inner.opacity=bs;ledLight.intensity=3*bs;ledGlow.material.opacity=bs;ledGlow.scale.setScalar(.2+3.2*bs);
+ knob.rotation.y=-(+$('T').value/100)*4.5;swA+=((sw?.22:-.22)-swA)*Math.min(1,dt*14);rkG.rotation.x=swA;
+ p1.v=vis(s.Il*1e6);p2.v=vis(s.Ic*1e6);const show=$('kA').checked;
+ [p1,p2].forEach(p=>p.dots.forEach(d=>{d.s+=p.v*dt;d.m.visible=show&&p.v>0;if(d.m.visible)d.m.position.copy(place(p,d.s))}));
+ $('vL').textContent=Math.round(s.l*100)+'%';$('vT').textContent=fR(s.R2);
+ $('rL').textContent=fR(s.Rl);$('rR').textContent=fR(s.R2);$('rV').textContent=s.Vb.toFixed(2)+' V';
+ $('rB').textContent=fI(s.Ib);$('rC').textContent=fI(s.Ic);$('rE').textContent=s.Vce==null?'—':s.Vce.toFixed(2)+' V';$('rM').textContent=s.mode;
+ const on=s.b>.04;$('st').className=on?'on':'';$('stt').textContent=!sw?'Saklar OFF: LED mati':on?'LED menyala ('+Math.round(s.b*100)+'%)':'LED mati';
+ controls.update();renderer.render(scene,camera);
+ const cw=renderer.domElement.clientWidth,ch=renderer.domElement.clientHeight,sh=$('kN').checked;
+ labels.forEach(l=>{const q=l.p.clone().project(camera),ok=sh&&q.z<1,dp=ok?'':'none';l.d.style.display=l.k.style.display=l.c.style.display=dp;if(!ok)return;
+  const ax=(q.x+1)/2*cw,ay=(1-q.y)/2*ch,bx=Math.min(cw-80,Math.max(80,ax+l.o[0])),by=Math.min(ch-20,Math.max(20,ay+l.o[1]));
+  l.d.style.transform='translate('+bx+'px,'+by+'px) translate(-50%,-50%)';
+  l.k.setAttribute('x1',ax);l.k.setAttribute('y1',ay);l.k.setAttribute('x2',bx);l.k.setAttribute('y2',by);l.c.setAttribute('cx',ax);l.c.setAttribute('cy',ay)})}
+loop();
+</script>
+</body>
+</html>
